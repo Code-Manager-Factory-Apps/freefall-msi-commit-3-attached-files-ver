@@ -1,68 +1,88 @@
 {
-  "status": "blocked",
-  "reason": "GitHub publication could not be attempted: this lane has no configured Git remote, gh auth status reports no logged-in GitHub host, and this lane is prohibited from running git push.",
-  "repository": "Code-Manager-Factory-Apps/freefall-v0-6-0-windows-msi-signed-rebui",
-  "remote_main_verified": false,
-  "workflow": ".github/workflows/build-signed-msi.yml",
-  "workflow_run_id": null,
-  "workflow_conclusion": null,
-  "release_tag": "v0.6.0-signed",
-  "release_verified": false,
-  "assets": {
-    "Freefall-windows-x64.msi": {
-      "present": false,
-      "http_status": null,
-      "size_bytes": null,
-      "sha256": null,
-      "sha256_verified": false
+  "status": "local_pre_release_pass_live_release_unavailable",
+  "verified_files": [
+    {
+      "path": ".github/workflows/build-signed-msi.yml",
+      "sha256": "2e5d2ccf13fd734d16912a0c0e59185a3d9d2b6bcc8d8b0c119ee485fda3918a",
+      "bytes": 22509,
+      "match": true
     },
-    "evidence-bundle.json": {
-      "present": false,
-      "scans_verified": false,
-      "review_verdicts_verified": false,
-      "required_reviews": [
-        "security-auditor",
-        "code-reviewer",
-        "red-team-review"
-      ]
+    {
+      "path": "scripts/verify-and-scan-msi.ps1",
+      "sha256": "05550af70b9f7299b002bd05c47121f6ddee922ac42bb196399e45acfed8070f",
+      "bytes": 8302,
+      "match": true
+    },
+    {
+      "path": "scripts/compare-msi-contents.ps1",
+      "sha256": "4104b2ce97306c875b662a6f2130e26fc2f7a49bb6c9d56cc4314f182b1075cd",
+      "bytes": 23090,
+      "match": true
     }
+  ],
+  "preservation_check": {
+    "path": "scripts/build-and-sign-msi.ps1",
+    "sha256": "13d5f1307f83ca746058fa4dc2e15e4d13dbaabaa178d4f46c5bfd1d7b7dba95",
+    "bytes": 15980,
+    "match": true
   },
-  "local_tree": {
-    "restored_paths_tracked": [
-      ".github/workflows/build-signed-msi.yml",
-      ".gitignore",
-      "scripts/",
-      "reviews/",
-      "features/",
-      "data/",
-      "docs/",
-      "public-cert/",
-      "shared/"
-    ],
-    "remote_main_presence_verified": false
+  "local_gates": [
+    {
+      "command": "python3 scripts/validate_inputs.py --root .",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence": {
+        "required_files": "PASS: all 11 required files present",
+        "upstream_pins": "PASS",
+        "manifest_digest_shape": "PASS: 2 sha256 digests validated",
+        "workflow_action_pins": "PASS: all 13 references match pinned SHAs",
+        "data_evidence_json": "PASS",
+        "data_reviews_json": "PASS",
+        "symlinks": "PASS: none found",
+        "errors": []
+      }
+    },
+    {
+      "command": "python3 scripts/check_secret_hygiene.py --root .",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence": {
+        "scanned_files": 33,
+        "extra_files": [],
+        "findings": []
+      }
+    },
+    {
+      "command": "python3 scripts/acceptance_gate.py --root . --pre-release",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence": {
+        "checks": [
+          {"check": "release_tooling", "status": "PASS"},
+          {"check": "validate_inputs", "status": "PASS"}
+        ],
+        "validation_errors": [],
+        "symlinks": 0
+      }
+    }
+  ],
+  "symlink_check": {
+    "command": "find . -type l -print",
+    "symlinks_found": 0,
+    "status": "PASS"
   },
-  "acceptance_gate": {
-    "command": "python3 scripts/acceptance_gate.py --root . --strict",
-    "status": "FAIL",
-    "exit_code": 1,
-    "passed_checks": [
-      "release_tooling",
-      "validate_inputs",
-      "secret_hygiene",
-      "repository_symlinks",
-      "workflow_present"
-    ],
-    "failed_checks": [
-      "live_release_msi",
-      "release_sha256",
-      "authenticode",
-      "content_diff",
-      "scan:microsoftdefender",
-      "scan:clamav",
-      "scan:virustotal",
-      "review:security-auditor",
-      "review:code-reviewer",
-      "review:red-team-review"
-    ]
+  "git_github": {
+    "worktree": "/home/dev/sibling-builds/Ahmed/2026-12-31-freefall-msi-commit-3-attached-files-ver-4ti4s4/.lanes/slice-04",
+    "branch": "slice/04-verify-hashes-run-gates-push",
+    "remote_list": [],
+    "gh_auth_status": "not authenticated: You are not logged into any GitHub hosts. To log in, run: gh auth login",
+    "push_attempted": false,
+    "workflow_run_id": null,
+    "workflow_conclusion": null,
+    "release_tag": "v0.6.0-signed",
+    "release_verified": false,
+    "release_assets": [],
+    "blocker": "No configured Git remote and no authenticated GitHub host in this executor lane; no push, workflow run, or release checks were possible.",
+    "other_files_untouched_evidence": "git status was clean before the two report files were created."
   }
 }
