@@ -25,9 +25,9 @@ function makeCodeBlock(codeText, copyLabel) {
   ]);
 }
 
-function makeCertField(label, value, copyable = false) {
+function makeCertField(label, value, copyable = false, fallback = 'Pending Windows signing run') {
   const hasValue = Boolean(value && String(value).trim());
-  const display = hasValue ? String(value) : 'Pending Windows signing run';
+  const display = hasValue ? String(value) : fallback;
   return [
     el('dt', { text: label }),
     el('dd', {}, [
@@ -42,15 +42,19 @@ export function renderTrustGuide(container, data) {
   if (!container) return;
   clear(container);
 
-  const evidence = data?.evidence ?? data ?? {};
+  const hasEnvelope = Boolean(data && typeof data === 'object' && ('evidence' in data || 'errors' in data));
+  const rawEvidence = hasEnvelope ? data.evidence : data;
+  const evidenceError = data?.errors?.evidence || (hasEnvelope && !rawEvidence ? 'Evidence data is unavailable.' : null);
+  const evidence = rawEvidence && typeof rawEvidence === 'object' ? rawEvidence : {};
   const cert = evidence?.certificate ?? {};
   const release = evidence?.release ?? {};
 
   const cerFilename = 'Freefall-v0.6.0-SelfSigned.cer';
+  const pemFilename = 'Freefall-v0.6.0-SelfSigned.pem';
   const msiFilename = release.msi_filename || 'Freefall-windows-x64.msi';
-  const cerUrl = safeUrl(release.cert_cer_url) || safeUrl(cert.public_cer_path);
-  const pemUrl = safeUrl(release.cert_pem_url) || safeUrl(cert.public_pem_path);
-  const hasCertMetadata = Boolean(cert.thumbprint_sha1 || cert.sha256_fingerprint || cert.subject);
+  const cerUrl = safeUrl(release.cert_cer_url);
+  const pemUrl = safeUrl(release.cert_pem_url);
+  const hasCertMetadata = !evidenceError && Boolean(cert.thumbprint_sha1 || cert.sha256_fingerprint || cert.subject);
 
   container.append(
     el('p', { className: 'section-kicker', text: 'Certificate Trust Guide' }),
@@ -61,30 +65,48 @@ export function renderTrustGuide(container, data) {
     }),
   );
 
+  if (evidenceError) {
+    container.append(
+      el('div', { className: 'error-state' }, [
+        el('p', {}, [
+          badge('DATA ERROR', 'fail'),
+          ' ',
+          el('strong', { text: 'Certificate identity could not be loaded.' }),
+        ]),
+        el('p', { text: `Unable to read data/evidence.json (${evidenceError}). Do not trust any certificate without verified fingerprint metadata.` }),
+      ]),
+    );
+  }
+
   const certCard = el('article', { className: 'trust-card' }, [
     el('div', { className: 'section-heading' }, [
       el('div', {}, [
         el('h3', { text: 'Live Certificate Identity' }),
         el('p', { text: 'Match this subject and thumbprint when Windows prompts you to confirm trust.' }),
       ]),
-      badge(hasCertMetadata ? 'Certificate Recorded' : 'Pending Build', hasCertMetadata ? 'pass' : 'na'),
+      badge(
+        evidenceError ? 'Data Error' : (hasCertMetadata ? 'Certificate Recorded' : 'Pending Build'),
+        evidenceError ? 'fail' : (hasCertMetadata ? 'pass' : 'na'),
+      ),
     ]),
     el('dl', { className: 'data-list' }, [
-      ...makeCertField('Subject', cert.subject, true),
-      ...makeCertField('Thumbprint (SHA-1)', cert.thumbprint_sha1, true),
-      ...makeCertField('Fingerprint (SHA-256)', cert.sha256_fingerprint, true),
-      ...makeCertField('Algorithm', cert.algorithm || 'RSA / SHA-256 Authenticode', false),
-      ...makeCertField('Valid From', cert.not_before ? formatTimestamp(cert.not_before) : '', false),
-      ...makeCertField('Valid Until', cert.not_after ? formatTimestamp(cert.not_after) : '', false),
+      ...makeCertField('Subject', cert.subject, true, evidenceError ? 'Unavailable (evidence load error)' : 'Pending Windows signing run'),
+      ...makeCertField('Thumbprint (SHA-1)', cert.thumbprint_sha1, true, evidenceError ? 'Unavailable (evidence load error)' : 'Pending Windows signing run'),
+      ...makeCertField('Fingerprint (SHA-256)', cert.sha256_fingerprint, true, evidenceError ? 'Unavailable (evidence load error)' : 'Pending Windows signing run'),
+      ...makeCertField('Algorithm', cert.algorithm || (evidenceError ? '' : 'RSA / SHA-256 Authenticode'), false, evidenceError ? 'Unavailable (evidence load error)' : 'Pending Windows signing run'),
+      ...makeCertField('Valid From', cert.not_before ? formatTimestamp(cert.not_before) : '', false, evidenceError ? 'Unavailable (evidence load error)' : 'Pending Windows signing run'),
+      ...makeCertField('Valid Until', cert.not_after ? formatTimestamp(cert.not_after) : '', false, evidenceError ? 'Unavailable (evidence load error)' : 'Pending Windows signing run'),
       el('dt', { text: 'Public Cert Files' }),
       el('dd', {}, [
         cerUrl
           ? el('a', { href: cerUrl, target: cerUrl.startsWith('http') ? '_blank' : undefined, rel: cerUrl.startsWith('http') ? 'noopener noreferrer' : undefined, text: cerFilename })
-          : el('span', { className: 'mono', text: cert.public_cer_path || cerFilename }),
+          : el('span', { className: 'muted', text: `${cerFilename} (${evidenceError ? 'unavailable — data error' : 'unavailable — pending signing run'})` }),
         ' · ',
         pemUrl
-          ? el('a', { href: pemUrl, target: pemUrl.startsWith('http') ? '_blank' : undefined, rel: pemUrl.startsWith('http') ? 'noopener noreferrer' : undefined, text: 'Freefall-v0.6.0-SelfSigned.pem' })
-          : el('span', { className: 'mono', text: cert.public_pem_path || 'Freefall-v0.6.0-SelfSigned.pem' }),
+          ? el('a', { href: pemUrl, target: pemUrl.startsWith('http') ? '_blank' : undefined, rel: pemUrl.startsWith('http') ? 'noopener noreferrer' : undefined, text: pemFilename })
+          : el('span', { className: 'muted', text: `${pemFilename} (${evidenceError ? 'unavailable — data error' : 'unavailable — pending signing run'})` }),
+        ' · ',
+        el('a', { href: 'public-cert/README.md', text: 'Certificate directory notes' }),
       ]),
     ]),
   ]);

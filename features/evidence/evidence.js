@@ -341,7 +341,10 @@ export function renderEvidence(container, data) {
   if (!container) return;
   clear(container);
 
-  const evidence = data?.evidence ?? data ?? {};
+  const hasEnvelope = Boolean(data && typeof data === 'object' && ('evidence' in data || 'errors' in data));
+  const rawEvidence = hasEnvelope ? data.evidence : data;
+  const evidenceError = data?.errors?.evidence || (hasEnvelope && !rawEvidence ? 'Evidence data is unavailable.' : null);
+  const evidence = rawEvidence && typeof rawEvidence === 'object' ? rawEvidence : {};
   const signatures = evidence?.signatures ?? {};
 
   container.append(
@@ -351,6 +354,23 @@ export function renderEvidence(container, data) {
       className: 'section-intro',
       text: 'All verification outputs are recorded after building and signing the MSI. Missing or unavailable checks are reported explicitly.',
     }),
+  );
+
+  if (evidenceError) {
+    container.append(
+      el('div', { className: 'error-state' }, [
+        el('p', {}, [
+          badge('DATA ERROR', 'fail'),
+          ' ',
+          el('strong', { text: 'Security evidence failed to load.' }),
+        ]),
+        el('p', { text: `Unable to load data/evidence.json (${evidenceError}). Signature, hash, content-diff, and scan statuses cannot be verified.` }),
+      ]),
+    );
+    return;
+  }
+
+  container.append(
     el('div', { className: 'evidence-grid' }, [
       renderSignatureCard('MSI Authenticode Signature', signatures.msi, false),
       renderSignatureCard('Client Executable Signature', signatures.client_exe, true),

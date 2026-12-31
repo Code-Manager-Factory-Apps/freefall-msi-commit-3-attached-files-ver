@@ -1,13 +1,27 @@
 {
   "status": "blocked",
   "repository": null,
+  "default_pipeline_repo": "Code-Manager-Factory-Apps/freefall-v0-6-0-windows-msi-signed-rebui",
+  "specified_base_ref": "freefall-msi-commit-3-attached-files-ver@c5efb0a1",
   "commit_sha": "24ea567289449b3e67a85896bf4a08956d0d7b8b",
+  "git_metadata_present": false,
+  "baseline_parity_verified": false,
   "workflow": ".github/workflows/build-signed-msi.yml",
   "workflow_run_id": null,
   "workflow_conclusion": null,
-  "step_conclusions": {},
-  "defender_raw_output_lines": [],
-  "defender_threat_lines": [],
+  "step_conclusions": null,
+  "hosted_stage_statuses": {
+    "build_and_sign_windows": "not_run",
+    "defender_scan": "not_run",
+    "compare_msi_contents": "not_run",
+    "diag_build_log": "not_run",
+    "linux_scan_and_verify": "not_run",
+    "publish_release": "not_run"
+  },
+  "defender_scan_status": "not_run",
+  "defender_raw_output_lines": null,
+  "defender_threat_lines": null,
+  "diag_build_log": null,
   "verified_file_hashes": {
     ".github/workflows/build-signed-msi.yml": {
       "expected_sha256": "2e5d2ccf13fd734d16912a0c0e59185a3d9d2b6bcc8d8b0c119ee485fda3918a",
@@ -50,7 +64,7 @@
       "status": "PASS",
       "exit_code": 0,
       "counts": {
-        "scanned_files": 33,
+        "scanned_files": 31,
         "findings": 0,
         "extra_files": 0
       }
@@ -77,6 +91,6 @@
   },
   "release_tag": "v0.6.0-signed",
   "release_verified": false,
-  "assets": [],
-  "reason": "Blocked: no Git remote is configured, gh auth status reports no authenticated GitHub host, and this isolated executor lane prohibits git push. No Actions run, Defender scan output, diagnostic build log, or release asset was observed."
+  "assets": null,
+  "reason": "Blocked: this snapshot has no .git metadata or configured remote, and gh auth status reports no authenticated GitHub host. No hosted Actions run, Defender scan output, diagnostic build log, content comparison, Linux verification, or published release asset was observed; null fields denote not_run rather than empty detections."
 }

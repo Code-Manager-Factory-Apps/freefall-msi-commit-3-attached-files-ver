@@ -27,11 +27,12 @@ async function initPortal() {
 
   const data = await loadPortalData();
 
-  if (data.errors?.evidence && !data.evidence) {
+  const hasEvidenceError = Boolean(data.errors?.evidence && !data.evidence);
+  if (hasEvidenceError) {
     renderFatalError(bannerEl, `Unable to load data/evidence.json: ${data.errors.evidence}`);
   }
 
-  renderDownloads(downloadsEl, data, { banner: bannerEl });
+  renderDownloads(downloadsEl, data, { banner: hasEvidenceError ? null : bannerEl });
   renderTrustGuide(trustGuideEl, data);
   renderEvidence(evidenceEl, data);
   renderReviews(reviewsEl, data.reviews);
