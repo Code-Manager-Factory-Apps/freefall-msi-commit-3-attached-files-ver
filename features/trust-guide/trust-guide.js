@@ -47,10 +47,20 @@ export function renderTrustGuide(container, data) {
   const release = evidence?.release ?? {};
 
   const cerFilename = 'Freefall-v0.6.0-SelfSigned.cer';
+  const pemFilename = 'Freefall-v0.6.0-SelfSigned.pem';
   const msiFilename = release.msi_filename || 'Freefall-windows-x64.msi';
-  const cerUrl = safeUrl(release.cert_cer_url) || safeUrl(cert.public_cer_path);
-  const pemUrl = safeUrl(release.cert_pem_url) || safeUrl(cert.public_pem_path);
-  const hasCertMetadata = Boolean(cert.thumbprint_sha1 || cert.sha256_fingerprint || cert.subject);
+  const hasRecordedFingerprint = Boolean(
+    (cert.thumbprint_sha1 && String(cert.thumbprint_sha1).trim())
+    || (cert.sha256_fingerprint && String(cert.sha256_fingerprint).trim()),
+  );
+  const isCertPublished = hasRecordedFingerprint && Boolean(
+    safeUrl(release.cert_cer_url)
+    || safeUrl(release.cert_pem_url)
+    || evidence?.msi_release_status === 'published',
+  );
+  const cerUrl = isCertPublished ? (safeUrl(release.cert_cer_url) || safeUrl(cert.public_cer_path)) : null;
+  const pemUrl = isCertPublished ? (safeUrl(release.cert_pem_url) || safeUrl(cert.public_pem_path)) : null;
+  const hasCertMetadata = hasRecordedFingerprint;
 
   container.append(
     el('p', { className: 'section-kicker', text: 'Certificate Trust Guide' }),
@@ -80,14 +90,35 @@ export function renderTrustGuide(container, data) {
       el('dd', {}, [
         cerUrl
           ? el('a', { href: cerUrl, target: cerUrl.startsWith('http') ? '_blank' : undefined, rel: cerUrl.startsWith('http') ? 'noopener noreferrer' : undefined, text: cerFilename })
-          : el('span', { className: 'mono', text: cert.public_cer_path || cerFilename }),
+          : el('span', { className: 'muted', text: `${cerFilename} (not yet published)` }),
         ' · ',
         pemUrl
-          ? el('a', { href: pemUrl, target: pemUrl.startsWith('http') ? '_blank' : undefined, rel: pemUrl.startsWith('http') ? 'noopener noreferrer' : undefined, text: 'Freefall-v0.6.0-SelfSigned.pem' })
-          : el('span', { className: 'mono', text: cert.public_pem_path || 'Freefall-v0.6.0-SelfSigned.pem' }),
+          ? el('a', { href: pemUrl, target: pemUrl.startsWith('http') ? '_blank' : undefined, rel: pemUrl.startsWith('http') ? 'noopener noreferrer' : undefined, text: pemFilename })
+          : el('span', { className: 'muted', text: `${pemFilename} (not yet published)` }),
       ]),
     ]),
   ]);
+
+  if (!hasRecordedFingerprint) {
+    const gatedCard = el('article', { className: 'trust-card' }, [
+      el('div', { className: 'section-heading' }, [
+        el('div', {}, [
+          el('h3', { text: 'Root Trust Instructions Withheld' }),
+          el('p', {
+            text: 'No certificate SHA-1 thumbprint or SHA-256 fingerprint has been recorded yet. Never import an unverified certificate into Trusted Root Certification Authorities.',
+          }),
+        ]),
+        badge('Fingerprint Required', 'blocked'),
+      ]),
+      el('p', {
+        className: 'muted',
+        text: 'Windows GUI import steps and PowerShell Import-Certificate commands will unlock automatically after the Windows signing workflow publishes the public .cer/.pem files and records their verified fingerprints in data/evidence.json.',
+      }),
+    ]);
+
+    container.append(certCard, gatedCard);
+    return;
+  }
 
   const guiCard = el('article', { className: 'trust-card' }, [
     el('h3', { text: 'Option A: Windows GUI (Certificate Import Wizard)' }),
@@ -102,12 +133,16 @@ export function renderTrustGuide(container, data) {
   ]);
 
   const adminPs = [
+    `# Verify thumbprint matches the recorded certificate identity before trusting`,
+    `(Get-PfxCertificate -FilePath .\\${cerFilename}).Thumbprint`,
     `# Run in PowerShell as Administrator (LocalMachine)`,
     `Import-Certificate -FilePath .\\${cerFilename} -CertStoreLocation Cert:\\LocalMachine\\Root`,
     `Import-Certificate -FilePath .\\${cerFilename} -CertStoreLocation Cert:\\LocalMachine\\TrustedPublisher`,
   ].join('\n');
 
   const userPs = [
+    `# Verify thumbprint matches the recorded certificate identity before trusting`,
+    `(Get-PfxCertificate -FilePath .\\${cerFilename}).Thumbprint`,
     `# Or run as a standard user without Administrator rights (CurrentUser)`,
     `Import-Certificate -FilePath .\\${cerFilename} -CertStoreLocation Cert:\\CurrentUser\\Root`,
     `Import-Certificate -FilePath .\\${cerFilename} -CertStoreLocation Cert:\\CurrentUser\\TrustedPublisher`,
@@ -117,7 +152,7 @@ export function renderTrustGuide(container, data) {
 
   const psCard = el('article', { className: 'trust-card' }, [
     el('h3', { text: 'Option B: PowerShell (Import-Certificate)' }),
-    el('p', { text: 'Import the public certificate into Root and TrustedPublisher stores, then verify the MSI signature.' }),
+    el('p', { text: 'Verify the certificate thumbprint, import the public certificate into Root and TrustedPublisher stores, then verify the MSI signature.' }),
     makeCodeBlock(adminPs, 'Copy Admin PowerShell'),
     makeCodeBlock(userPs, 'Copy CurrentUser PowerShell'),
     el('h3', { text: 'Verify Signature Before Installing' }),

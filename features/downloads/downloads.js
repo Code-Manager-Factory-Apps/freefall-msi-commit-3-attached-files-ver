@@ -35,14 +35,16 @@ function makeDataRow(label, valueNode) {
   ];
 }
 
-function renderBannerNode(bannerEl, evidence, isVerified) {
+function renderBannerNode(bannerEl, evidence, isVerified, isHashMismatch) {
   if (!bannerEl) return;
   clear(bannerEl);
 
   const release = evidence?.release ?? {};
-  const status = evidence?.msi_release_status ?? (isVerified ? 'published' : 'pending_workflow');
-  const mappedClass = isVerified ? 'status-pass' : statusClass(status);
-  const dataStatus = isVerified ? 'pass' : (status === 'blocked_no_gh_auth' ? 'fail' : 'blocked');
+  const status = isHashMismatch
+    ? 'mismatch'
+    : (evidence?.msi_release_status ?? (isVerified ? 'published' : 'pending_workflow'));
+  const mappedClass = isVerified ? 'status-pass' : (isHashMismatch ? 'status-fail' : statusClass(status));
+  const dataStatus = isVerified ? 'pass' : (isHashMismatch || status === 'blocked_no_gh_auth' ? 'fail' : 'blocked');
 
   bannerEl.className = mappedClass;
   bannerEl.dataset.status = dataStatus;
@@ -57,6 +59,21 @@ function renderBannerNode(bannerEl, evidence, isVerified) {
           }),
         ]),
         badge('Verified', 'pass'),
+      ]),
+    );
+    return;
+  }
+
+  if (isHashMismatch) {
+    bannerEl.append(
+      el('div', { className: 'section-heading' }, [
+        el('div', {}, [
+          el('strong', { text: 'INTEGRITY FAILURE: SHA-256 Verification Mismatch' }),
+          el('p', {
+            text: 'The recorded release SHA-256 does not match the verified download digest. Installer download is withheld (fail-closed).',
+          }),
+        ]),
+        badge('Mismatch', 'fail'),
       ]),
     );
     return;
@@ -88,16 +105,36 @@ export function renderDownloads(container, data, options = {}) {
   if (!container) return;
   clear(container);
 
+  const hasFatalEvidenceError = Boolean(options?.fatalEvidenceError || (data?.errors?.evidence && !data?.evidence));
   const evidence = data?.evidence ?? data ?? {};
   const release = evidence?.release ?? {};
   const upstream = evidence?.upstream ?? {};
   const msiUrl = safeUrl(release.msi_url);
-  const isVerified = release.msi_verified === true && Boolean(msiUrl);
-  const status = evidence?.msi_release_status ?? (isVerified ? 'published' : 'pending_workflow');
+  const expectedSha = typeof release.msi_sha256 === 'string' ? release.msi_sha256.trim().toLowerCase() : '';
+  const downloadedSha = typeof release.downloaded_sha256 === 'string' ? release.downloaded_sha256.trim().toLowerCase() : '';
+  const hasMatchingHash = release.sha256_match === true
+    && Boolean(expectedSha)
+    && Boolean(downloadedSha)
+    && expectedSha === downloadedSha;
+  const isHashMismatch = release.sha256_match === false
+    || (Boolean(expectedSha) && Boolean(downloadedSha) && expectedSha !== downloadedSha)
+    || (release.msi_verified === true && !hasMatchingHash);
+  const isVerified = !hasFatalEvidenceError
+    && release.msi_verified === true
+    && hasMatchingHash
+    && !isHashMismatch
+    && Boolean(msiUrl);
+  const status = hasFatalEvidenceError
+    ? 'error'
+    : isHashMismatch
+      ? 'mismatch'
+      : (evidence?.msi_release_status ?? (isVerified ? 'published' : 'pending_workflow'));
 
-  const bannerTarget = options?.banner ?? (typeof document !== 'undefined' ? document.getElementById('gate-banner') : null);
-  if (bannerTarget && bannerTarget !== container) {
-    renderBannerNode(bannerTarget, evidence, isVerified);
+  const bannerTarget = 'banner' in options
+    ? options.banner
+    : (typeof document !== 'undefined' ? document.getElementById('gate-banner') : null);
+  if (!hasFatalEvidenceError && bannerTarget && bannerTarget !== container) {
+    renderBannerNode(bannerTarget, evidence, isVerified, isHashMismatch);
   }
 
   container.append(
@@ -111,17 +148,27 @@ export function renderDownloads(container, data, options = {}) {
 
   if (!isVerified) {
     const inlineNotice = el('div', { className: 'error-state' });
-    const noticeLabel = status === 'blocked_no_gh_auth' ? 'BLOCKED' : 'PENDING';
+    const noticeLabel = hasFatalEvidenceError
+      ? 'ERROR'
+      : isHashMismatch
+        ? 'MISMATCH'
+        : (status === 'blocked_no_gh_auth' ? 'BLOCKED' : 'PENDING');
+    const noticeTone = hasFatalEvidenceError || isHashMismatch
+      ? 'fail'
+      : (status === 'blocked_no_gh_auth' ? 'blocked' : 'na');
+    const noticeDetail = hasFatalEvidenceError
+      ? `Unable to load data/evidence.json (${options?.fatalEvidenceError || data?.errors?.evidence}). Installer downloads remain disabled until valid evidence loads.`
+      : isHashMismatch
+        ? 'SHA-256 verification failed or hash metadata is inconsistent (sha256_match is not true with matching digests). Download is withheld.'
+        : (release.blocker_reason
+          || 'release.msi_verified is not true. Once the Windows CI workflow builds, signs, scans, and verifies the MSI, this card will unlock the direct download.');
     inlineNotice.append(
       el('p', {}, [
-        badge(noticeLabel, status === 'blocked_no_gh_auth' ? 'blocked' : 'na'),
+        badge(noticeLabel, noticeTone),
         ' ',
         el('strong', { text: 'Signed MSI download is withheld until verification passes.' }),
       ]),
-      el('p', {
-        text: release.blocker_reason
-          || 'release.msi_verified is not true. Once the Windows CI workflow builds, signs, scans, and verifies the MSI, this card will unlock the direct download.',
-      }),
+      el('p', { text: noticeDetail }),
     );
     container.append(inlineNotice);
   }
@@ -129,6 +176,11 @@ export function renderDownloads(container, data, options = {}) {
   const msiFilename = release.msi_filename || 'Freefall-windows-x64.msi';
   const sha256Value = release.msi_sha256 || '';
   const actionRow = el('div', { className: 'filter-bar' });
+  const unavailableReason = hasFatalEvidenceError
+    ? 'Evidence Error'
+    : isHashMismatch
+      ? 'Hash Mismatch'
+      : (status === 'blocked_no_gh_auth' ? 'Blocked' : 'Pending');
 
   if (isVerified) {
     actionRow.append(makeLink(msiUrl, `Download ${msiFilename}`, 'button'));
@@ -138,7 +190,7 @@ export function renderDownloads(container, data, options = {}) {
         type: 'button',
         className: 'button',
         disabled: true,
-        text: `${msiFilename} (Unavailable — ${status === 'blocked_no_gh_auth' ? 'Blocked' : 'Pending'})`,
+        text: `${msiFilename} (Unavailable — ${unavailableReason})`,
       }),
     );
   }
@@ -147,6 +199,15 @@ export function renderDownloads(container, data, options = {}) {
     actionRow.append(copyButton(sha256Value, 'Copy SHA-256'));
   }
 
+  const cardBadgeLabel = isVerified
+    ? 'Verified'
+    : hasFatalEvidenceError
+      ? 'Error'
+      : isHashMismatch
+        ? 'Mismatch'
+        : (status === 'blocked_no_gh_auth' ? 'Blocked' : 'Pending');
+  const cardBadgeTone = isVerified ? 'pass' : (hasFatalEvidenceError || isHashMismatch ? 'fail' : 'blocked');
+
   const mainCard = el('article', { className: 'download-card' }, [
     el('div', { className: 'section-heading' }, [
       el('div', {}, [
@@ -154,10 +215,12 @@ export function renderDownloads(container, data, options = {}) {
         el('p', {
           text: isVerified
             ? 'Authenticode self-signed 1:1 rebuild of upstream Freefall v0.6.0.'
-            : 'Awaiting verified Windows build and release asset publication.',
+            : isHashMismatch
+              ? 'Integrity check mismatch detected; release artifact is blocked.'
+              : 'Awaiting verified Windows build and release asset publication.',
         }),
       ]),
-      badge(isVerified ? 'Verified' : (status === 'blocked_no_gh_auth' ? 'Blocked' : 'Pending'), isVerified ? 'pass' : 'blocked'),
+      badge(cardBadgeLabel, cardBadgeTone),
     ]),
     actionRow,
     el('dl', { className: 'data-list' }, [
