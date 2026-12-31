@@ -1,0 +1,24 @@
+Running upstream build-msi.ps1 unmodified: C:\ff\clients\windows\packaging\build-msi.ps1
+Upstream build-msi.ps1 failed: Cannot validate argument on parameter 'PythonVersion'. The argument "-Version" does not match the "^3\.\d+\.\d+$" pattern. Supply an argument that matches "^3\.\d+\.\d+$" and try the command again.
+
+PSMessageDetails      : 
+Exception             : System.Management.Automation.ParameterBindingValidationException: Cannot validate argument on parameter 'PythonVersion'. The argument "-Version" does not match the "^3\.\d+\.\d+$" pattern. Supply an argument that matches "^3\.\d+\.\d+$" and try the command again.
+                         ---> System.Management.Automation.ValidationMetadataException: The argument "-Version" does not match the "^3\.\d+\.\d+$" pattern. Supply an argument that matches "^3\.\d+\.\d+$" and try the command again.
+                           at System.Management.Automation.ValidatePatternAttribute.ValidateElement(Object element)
+                           at System.Management.Automation.ParameterBinderBase.BindParameter(CommandParameterInternal parameter, CompiledCommandParameter parameterMetadata, ParameterBindingFlags flags)
+                           --- End of inner exception stack trace ---
+                           at System.Management.Automation.ExceptionHandlingOps.CheckActionPreference(FunctionContext funcContext, Exception exception)
+                           at System.Management.Automation.Interpreter.ActionCallInstruction`2.Run(InterpretedFrame frame)
+                           at System.Management.Automation.Interpreter.EnterTryCatchFinallyInstruction.Run(InterpretedFrame frame)
+                           at System.Management.Automation.Interpreter.EnterTryCatchFinallyInstruction.Run(InterpretedFrame frame)
+TargetObject          : 
+CategoryInfo          : InvalidData: (:) [build-msi.ps1], ParameterBindingValidationException
+FullyQualifiedErrorId : ParameterArgumentValidationError,build-msi.ps1
+ErrorDetails          : 
+InvocationInfo        : System.Management.Automation.InvocationInfo
+ScriptStackTrace      : at <ScriptBlock>, D:\a\freefall-msi-commit-3-attached-files-ver\freefall-msi-commit-3-attached-files-ver\scripts\build-and-sign-msi.ps1: line 163
+                        at <ScriptBlock>, D:\a\_temp\5748319d-1f56-4cf9-895b-ca73e0b55369.ps1: line 6
+                        at <ScriptBlock>, <No file>: line 1
+PipelineIterationInfo : {}
+
+
