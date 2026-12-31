@@ -1,68 +1,82 @@
 {
   "status": "blocked",
-  "reason": "GitHub publication could not be attempted: this lane has no configured Git remote, gh auth status reports no logged-in GitHub host, and this lane is prohibited from running git push.",
-  "repository": "Code-Manager-Factory-Apps/freefall-v0-6-0-windows-msi-signed-rebui",
-  "remote_main_verified": false,
+  "repository": null,
+  "commit_sha": "24ea567289449b3e67a85896bf4a08956d0d7b8b",
   "workflow": ".github/workflows/build-signed-msi.yml",
   "workflow_run_id": null,
   "workflow_conclusion": null,
-  "release_tag": "v0.6.0-signed",
-  "release_verified": false,
-  "assets": {
-    "Freefall-windows-x64.msi": {
-      "present": false,
-      "http_status": null,
-      "size_bytes": null,
-      "sha256": null,
-      "sha256_verified": false
+  "step_conclusions": {},
+  "defender_raw_output_lines": [],
+  "defender_threat_lines": [],
+  "verified_file_hashes": {
+    ".github/workflows/build-signed-msi.yml": {
+      "expected_sha256": "2e5d2ccf13fd734d16912a0c0e59185a3d9d2b6bcc8d8b0c119ee485fda3918a",
+      "actual_sha256": "2e5d2ccf13fd734d16912a0c0e59185a3d9d2b6bcc8d8b0c119ee485fda3918a",
+      "match": true,
+      "bytes": 22509
     },
-    "evidence-bundle.json": {
-      "present": false,
-      "scans_verified": false,
-      "review_verdicts_verified": false,
-      "required_reviews": [
-        "security-auditor",
-        "code-reviewer",
-        "red-team-review"
-      ]
+    "scripts/verify-and-scan-msi.ps1": {
+      "expected_sha256": "a6407348f1b63ee113a2f9fe8727c88fd961c289206d4227cdc4dc3264e26396",
+      "actual_sha256": "a6407348f1b63ee113a2f9fe8727c88fd961c289206d4227cdc4dc3264e26396",
+      "match": true,
+      "bytes": 8383
+    },
+    "scripts/compare-msi-contents.ps1": {
+      "expected_sha256": "4104b2ce97306c875b662a6f2130e26fc2f7a49bb6c9d56cc4314f182b1075cd",
+      "actual_sha256": "4104b2ce97306c875b662a6f2130e26fc2f7a49bb6c9d56cc4314f182b1075cd",
+      "match": true,
+      "bytes": 23090
+    },
+    "scripts/build-and-sign-msi.ps1": {
+      "expected_sha256": "9280dfa75587bf8179501d3ab066061225edda20ca679c0cc79069e92a76d8b2",
+      "actual_sha256": "9280dfa75587bf8179501d3ab066061225edda20ca679c0cc79069e92a76d8b2",
+      "match": true,
+      "bytes": 16666
     }
   },
-  "local_tree": {
-    "restored_paths_tracked": [
-      ".github/workflows/build-signed-msi.yml",
-      ".gitignore",
-      "scripts/",
-      "reviews/",
-      "features/",
-      "data/",
-      "docs/",
-      "public-cert/",
-      "shared/"
-    ],
-    "remote_main_presence_verified": false
+  "local_gates": {
+    "validate_inputs": {
+      "command": "python3 scripts/validate_inputs.py --root .",
+      "status": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "required_files": 11,
+        "pinned_workflow_action_refs": 13,
+        "errors": 0
+      }
+    },
+    "check_secret_hygiene": {
+      "command": "python3 scripts/check_secret_hygiene.py --root .",
+      "status": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "scanned_files": 33,
+        "findings": 0,
+        "extra_files": 0
+      }
+    },
+    "acceptance_gate_pre_release": {
+      "command": "python3 scripts/acceptance_gate.py --root . --pre-release",
+      "status": "PASS",
+      "exit_code": 0
+    },
+    "symlink_scan": {
+      "command": "find . -path './.git' -prune -o -type l -print | wc -l",
+      "status": "PASS",
+      "exit_code": 0,
+      "symlink_count": 0
+    },
+    "attachment_byte_comparisons": {
+      "status": "PASS",
+      "exit_codes": {
+        ".github/workflows/build-signed-msi.yml": 0,
+        "scripts/verify-and-scan-msi.ps1": 0,
+        "scripts/compare-msi-contents.ps1": 0
+      }
+    }
   },
-  "acceptance_gate": {
-    "command": "python3 scripts/acceptance_gate.py --root . --strict",
-    "status": "FAIL",
-    "exit_code": 1,
-    "passed_checks": [
-      "release_tooling",
-      "validate_inputs",
-      "secret_hygiene",
-      "repository_symlinks",
-      "workflow_present"
-    ],
-    "failed_checks": [
-      "live_release_msi",
-      "release_sha256",
-      "authenticode",
-      "content_diff",
-      "scan:microsoftdefender",
-      "scan:clamav",
-      "scan:virustotal",
-      "review:security-auditor",
-      "review:code-reviewer",
-      "review:red-team-review"
-    ]
-  }
+  "release_tag": "v0.6.0-signed",
+  "release_verified": false,
+  "assets": [],
+  "reason": "Blocked: no Git remote is configured, gh auth status reports no authenticated GitHub host, and this isolated executor lane prohibits git push. No Actions run, Defender scan output, diagnostic build log, or release asset was observed."
 }
